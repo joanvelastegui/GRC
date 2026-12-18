@@ -91,6 +91,10 @@
       .view{ display:none; }
       .view.active{ display:block; animation:viewIn .45s ease both; }
       @keyframes viewIn{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
+      .view.active.swipe-next{ animation:swipeNext .32s ease both; }
+      .view.active.swipe-prev{ animation:swipePrev .32s ease both; }
+      @keyframes swipeNext{ from{ opacity:0; transform:translateX(26px);} to{ opacity:1; transform:none;} }
+      @keyframes swipePrev{ from{ opacity:0; transform:translateX(-26px);} to{ opacity:1; transform:none;} }
 
       .label{
         font-size:.7rem; letter-spacing:.32em; text-transform:uppercase; color:var(--ink-3);
@@ -1103,10 +1107,13 @@
 
       /* ---------- Views ---------- */
       var views = $$(".view"), tabs = $$("[data-view-btn]");
-      function showView(name){
+      function showView(name, swipeDir){
         views.forEach(function(v){
           var on = v.getAttribute("data-view") === name;
           v.classList.toggle("active", on);
+          v.classList.remove("swipe-next", "swipe-prev");
+          if (on && swipeDir === "next") v.classList.add("swipe-next");
+          if (on && swipeDir === "prev") v.classList.add("swipe-prev");
           v.hidden = !on;
         });
         tabs.forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view-btn") === name ? "true" : "false"); });
@@ -2181,6 +2188,71 @@
           tracking = false; startY = null; startX = null;
           if (!ptrRefreshing){ pullDist = 0; hideIndicator(); }
         }, { passive: true });
+      })();
+
+      /* ================================================================
+         Navegación por swipe horizontal en móvil: deslizar a la
+         izquierda avanza a la siguiente sección y a la derecha vuelve
+         a la anterior, en el orden EN VIVO → NOTICIAS → REDES → CHAT
+         → TARIFAS (el mismo de la barra inferior). En la primera y la
+         última sección el gesto no pasa de largo. No actúa en
+         pantallas anchas, ni sobre el control de volumen, formularios,
+         el plugin de Facebook o las barras fijas, ni desde los bordes
+         de la pantalla (gestos del sistema), y cede el gesto cuando el
+         desplazamiento es vertical (scroll / deslizar para
+         actualizar). El reproductor no se toca: solo cambia la vista,
+         igual que al tocar una pestaña.
+         ================================================================ */
+      (function initSwipeNavigation(){
+        var ORDER = ["live", "noticias", "redes", "chat", "tarifas"];
+        var SWIPE_MIN = 64;
+        var sX = null, sY = null, sTracking = false, sLock = null;
+        function currentViewName(){
+          for (var i = 0; i < views.length; i++){
+            if (views[i].classList.contains("active")) return views[i].getAttribute("data-view");
+          }
+          return "live";
+        }
+        function isSwipeEnabled(){
+          return window.innerWidth <= 720 && ("ontouchstart" in window || (window.navigator && navigator.maxTouchPoints > 0));
+        }
+        document.addEventListener("touchstart", function(e){
+          sTracking = false; sLock = null;
+          if (!isSwipeEnabled()) return;
+          if (!e.touches || e.touches.length !== 1) return;
+          var t = e.target;
+          if (t && typeof t.closest === "function" && t.closest("input, textarea, select, iframe, .topbar, .dock")) return;
+          var touch = e.touches[0];
+          if (touch.clientX < 20 || touch.clientX > window.innerWidth - 20) return;
+          sX = touch.clientX; sY = touch.clientY; sTracking = true;
+        }, { passive: true });
+        document.addEventListener("touchmove", function(e){
+          if (!sTracking || sX === null || !e.touches || !e.touches.length) return;
+          var dx = e.touches[0].clientX - sX;
+          var dy = e.touches[0].clientY - sY;
+          if (sLock === null){
+            if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+            sLock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "h" : "v";
+          }
+          if (sLock === "h" && e.cancelable) e.preventDefault();
+        }, { passive: false });
+        function endSwipe(e){
+          if (!sTracking) return;
+          sTracking = false;
+          var wasHorizontal = sLock === "h";
+          sLock = null;
+          if (!wasHorizontal || sX === null || !e.changedTouches || !e.changedTouches.length){ sX = null; sY = null; return; }
+          var dx = e.changedTouches[0].clientX - sX;
+          var dy = e.changedTouches[0].clientY - sY;
+          sX = null; sY = null;
+          if (Math.abs(dx) < SWIPE_MIN || Math.abs(dy) > 90) return;
+          var idx = ORDER.indexOf(currentViewName());
+          if (idx === -1) return;
+          if (dx < 0 && idx < ORDER.length - 1) showView(ORDER[idx + 1], "next");
+          else if (dx > 0 && idx > 0) showView(ORDER[idx - 1], "prev");
+        }
+        document.addEventListener("touchend", endSwipe, { passive: true });
+        document.addEventListener("touchcancel", function(){ sTracking = false; sLock = null; sX = null; sY = null; }, { passive: true });
       })();
     })();
     </script>

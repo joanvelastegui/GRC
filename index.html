@@ -1352,6 +1352,12 @@
       var interrupted = false, interruptedStation = null;
       var lastResumeAttempt = 0;
       var RESUME_MIN_GAP_MS = 3000;
+      /* Momento en que el audio dejó de sonar por una interrupción. Sirve
+         para distinguir una pausa breve de una prolongada al reanudar
+         desde la pantalla bloqueada: tras una pausa larga la conexión
+         del stream en vivo ya está muerta y hay que reconstruirla. */
+      var pausedAt = 0;
+      var LONG_PAUSE_MS = 10000;
 
       /* iOS ignores writes to audio.volume (there the level is hardware-only),
          so on those devices the slider must drive a Web Audio gain node
@@ -1471,6 +1477,7 @@
         if (!interrupted){
           interrupted = true;
           interruptedStation = current;
+          if (!pausedAt) pausedAt = Date.now();
         }
         setPlaying(false);
       }
@@ -1519,19 +1526,49 @@
         if (wantPlay){ wantPlay = false; userPaused = true; stopStream(); }
         else { wantPlay = true; userPaused = false; clearInterruption(); startStream(); updateMediaSession(); }
       }
+      /* Reactiva la ruta Web Audio de iOS: tras una interrupción el
+         AudioContext queda «suspended» o «interrupted» y, sin resume(),
+         el elemento reproduce en silencio a través del GainNode. */
+      function resumeAudioContext(){
+        if (gainReady && actx && (actx.state === "suspended" || actx.state === "interrupted")){
+          try { var rp = actx.resume(); if (rp && typeof rp.catch === "function") rp.catch(function(){}); } catch (e) {}
+        }
+      }
+      /* Reconstruye la conexión con la emisora seleccionada: fuente nueva
+         con parámetro anti-caché, load() y play(), para entrar en el
+         borde en vivo en vez de revivir una conexión muerta. */
+      function restartStream(){
+        useGainPath();
+        resumeAudioContext();
+        var url = STATIONS[current].stream;
+        url += (url.indexOf("?") === -1 ? "?" : "&") + "r=" + Date.now();
+        audio.src = url;
+        audio.load();
+        handlePlayPromise(audio.play());
+      }
       function requestPlay(){
+        /* Play desde la pantalla bloqueada (Media Session). Se captura el
+           estado antes de limpiarlo: si la pausa vino de una interrupción
+           o fue prolongada, la conexión del stream ya está muerta y un
+           play() sobre el elemento no reconecta — hay que reconstruirla.
+           En todos los casos se reactiva primero el AudioContext de iOS.
+           El estado de Media Session lo deja en «playing» el evento
+           «playing» cuando el audio vuelve a sonar de verdad. */
+        var wasInterrupted = interrupted;
+        var longPause = !!pausedAt && (Date.now() - pausedAt >= LONG_PAUSE_MS);
         userPaused = false;
         clearInterruption();
         autoplayPending = false;
         removeAutoplayFallback();
-        if (wantPlay){
-          if (audio.paused){
-            useGainPath();
-            handlePlayPromise(audio.play());
-          }
-        } else {
+        useGainPath();
+        resumeAudioContext();
+        if (!wantPlay){
           wantPlay = true;
           startStream();
+        } else if (wasInterrupted || longPause || !audio.src || audio.error || audio.readyState === 0){
+          restartStream();
+        } else if (audio.paused){
+          handlePlayPromise(audio.play());
         }
         updateMediaSession();
       }
@@ -1598,7 +1635,7 @@
         if (interrupted) tryResumeInterrupted();
       }, 4000);
 
-      audio.addEventListener("playing", function(){ autoplayPending = false; removeAutoplayFallback(); clearInterruption(); audible = true; setPlaying(true); updateMediaSession(); if (gainReady && actx && (actx.state === "suspended" || actx.state === "interrupted")){ try { var pr = actx.resume(); if (pr && typeof pr.catch === "function") pr.catch(function(){}); } catch (e) {} } });
+      audio.addEventListener("playing", function(){ autoplayPending = false; removeAutoplayFallback(); clearInterruption(); pausedAt = 0; audible = true; setPlaying(true); updateMediaSession(); if (gainReady && actx && (actx.state === "suspended" || actx.state === "interrupted")){ try { var pr = actx.resume(); if (pr && typeof pr.catch === "function") pr.catch(function(){}); } catch (e) {} } });
       audio.addEventListener("waiting", function(){ audible = false; });
       audio.addEventListener("pause", function(){
         var wasSounding = audible || playing;

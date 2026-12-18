@@ -2093,8 +2093,8 @@
           setIndicator(MAX_PULL, true);
           refreshContentOnly()
             .then(function(){
-              setPtrState("ptr-done", "Actualizado");
-              toast("Contenido actualizado. La radio sigue sonando.");
+              setPtrState("ptr-done", "Contenido actualizado");
+              toast("Contenido actualizado");
             })
             .catch(function(){
               setPtrState("ptr-done", "Sin conexión");

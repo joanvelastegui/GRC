@@ -27,8 +27,8 @@
         --mini-sponsor-h:30px;
       }
       *{ box-sizing:border-box; }
-      html{ scroll-behavior:smooth; }
-      html,body{ overflow-x:hidden; }
+      html{ scroll-behavior:smooth; overscroll-behavior-y:none; }
+      html,body{ overflow-x:hidden; overscroll-behavior-y:none; }
       body{
         margin:0;
         background:var(--bg);
@@ -564,6 +564,43 @@
       .tab svg{ width:22px; height:22px; }
       .tab[aria-selected="true"]{ color:var(--accent); }
 
+      /* ---------- Pull-to-refresh (solo contenido, sin tocar el player) ---------- */
+      .ptr{
+        position:fixed; top:72px; left:50%; z-index:50;
+        transform:translate(-50%, -96px); opacity:0;
+        display:flex; align-items:center; gap:9px;
+        background:#ffffff; border:1px solid var(--line); border-radius:999px;
+        padding:8px 16px 8px 9px;
+        box-shadow:0 12px 30px rgba(17,17,20,.13);
+        pointer-events:none; will-change:transform, opacity;
+      }
+      .ptr.ptr-snap{ transition:transform .28s ease, opacity .28s ease; }
+      .ptr-badge{
+        width:30px; height:30px; border-radius:50%; flex:0 0 auto;
+        background:var(--accent-soft); color:var(--accent-dark);
+        display:inline-flex; align-items:center; justify-content:center;
+        position:relative;
+      }
+      .ptr-badge svg{ width:16px; height:16px; }
+      .ptr-arrow{ transition:transform .18s ease; }
+      .ptr-ready .ptr-arrow{ transform:rotate(180deg); }
+      .ptr-spinner, .ptr-check{ display:none; }
+      .ptr-refreshing .ptr-arrow, .ptr-done .ptr-arrow{ display:none; }
+      .ptr-refreshing .ptr-spinner{
+        display:block; width:16px; height:16px; border-radius:50%;
+        border:2px solid rgba(255,75,51,.25); border-top-color:var(--accent);
+        animation:ptrSpin .7s linear infinite;
+      }
+      .ptr-done .ptr-check{ display:block; }
+      .ptr-done .ptr-badge{ background:var(--accent); color:#ffffff; }
+      @keyframes ptrSpin{ to{ transform:rotate(360deg); } }
+      .ptr-text{ font-size:.86rem; font-weight:600; color:var(--ink); white-space:nowrap; }
+      @media (max-width:720px){ .ptr{ top:60px; } }
+      @media (prefers-reduced-motion: reduce){
+        .ptr-refreshing .ptr-spinner{ animation-duration:1.6s; }
+        .ptr.ptr-snap{ transition:none; }
+      }
+
       /* ---------- Toast ---------- */
       .toast{
         position:fixed; left:50%; transform:translate(-50%, 16px); z-index:60;
@@ -665,6 +702,15 @@
         <button class="install" id="installBtn" type="button">Instalar app</button>
       </div>
     </header>
+
+    <div class="ptr" id="ptrIndicator" aria-hidden="true">
+      <span class="ptr-badge">
+        <svg class="ptr-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"/><path d="m6.5 11.5 5.5 5.5 5.5-5.5"/></svg>
+        <span class="ptr-spinner" aria-hidden="true"></span>
+        <svg class="ptr-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 10 18 19.5 6.5"/></svg>
+      </span>
+      <span class="ptr-text" id="ptrText">Desliza para actualizar</span>
+    </div>
 
     <div class="wrap">
       <!-- ============ EN VIVO ============ -->
@@ -1951,6 +1997,159 @@
       /* Arranque automático con Rumba (emisora por defecto): si el navegador
          lo bloquea, handlePlayPromise arma el arranque al primer toque. */
       attemptAutoplay();
+
+      /* ================================================================
+         Pull-to-refresh en móvil: al estar arriba del todo y deslizar
+         hacia abajo, se actualiza SOLO el contenido (titulares de La
+         Hora, Agenda del Día y contador de oyentes). El reproductor no
+         se toca: no se cambia la fuente del audio, ni la emisora, ni
+         el volumen, ni el estado de reproducción.
+         ================================================================ */
+      (function initPullToRefresh(){
+        var indicator = $("#ptrIndicator"), ptrText = $("#ptrText");
+        if (!indicator || !ptrText) return;
+        var THRESHOLD = 72;      /* distancia efectiva para disparar */
+        var MAX_PULL = 118;      /* tope visual del indicador */
+        var HIDDEN_Y = -96;      /* posición fuera de pantalla */
+        var startY = null, startX = null, pullDist = 0, tracking = false, ptrRefreshing = false;
+
+        function setIndicator(dist, snap){
+          indicator.classList.toggle("ptr-snap", !!snap);
+          var y = HIDDEN_Y + Math.max(0, Math.min(dist, MAX_PULL));
+          indicator.style.transform = "translate(-50%, " + y + "px)";
+          indicator.style.opacity = dist <= 0 ? "0" : String(Math.min(1, 0.25 + dist / MAX_PULL));
+        }
+        function setPtrState(state, label){
+          indicator.classList.remove("ptr-ready", "ptr-refreshing", "ptr-done");
+          if (state) indicator.classList.add(state);
+          if (label) ptrText.textContent = label;
+        }
+        function hideIndicator(){
+          setIndicator(0, true);
+          setPtrState("", "Desliza para actualizar");
+        }
+        function decodeJsString(s){
+          try { return JSON.parse('"' + s.replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + '"'); }
+          catch (e) { return s.replace(/\\"/g, '"').replace(/\\\\/g, "\\"); }
+        }
+        function parseLaHoraFromHtml(htmlText){
+          var m = htmlText.match(/LA_HORA_TITULARES\s*=\s*(\[[\s\S]*?\]\s*;)/);
+          if (!m) return null;
+          var itemRe = /\{\s*titular:\s*"((?:[^"\\]|\\.)*)"\s*,\s*fecha:\s*"((?:[^"\\]|\\.)*)"\s*,\s*url:\s*"((?:[^"\\]|\\.)*)"\s*\}/g;
+          var items = [], mm;
+          while ((mm = itemRe.exec(m[1])) !== null){
+            items.push({ titular: decodeJsString(mm[1]), fecha: decodeJsString(mm[2]), url: decodeJsString(mm[3]) });
+          }
+          return items.length ? items : null;
+        }
+        function fetchFreshHtml(){
+          var stamp = Date.now();
+          var path = "";
+          try { path = window.location.pathname || ""; } catch (e) { path = ""; }
+          var urls = [];
+          if (path) urls.push(path + "?_ptr=" + stamp);
+          urls.push("./?_ptr=" + stamp);
+          urls.push("index.html?_ptr=" + stamp);
+          function attempt(i){
+            if (i >= urls.length) return Promise.reject(new Error("ptr-fetch"));
+            return fetch(urls[i], { cache: "no-store", credentials: "same-origin" })
+              .then(function(r){ if (!r.ok) throw new Error("ptr-http"); return r.text(); })
+              .then(function(txt){
+                if (txt && txt.indexOf("LA_HORA_TITULARES") !== -1) return txt;
+                return attempt(i + 1);
+              })
+              .catch(function(err){ if (i + 1 < urls.length) return attempt(i + 1); throw err; });
+          }
+          return attempt(0);
+        }
+        function refreshContentOnly(){
+          /* Contador y título en vivo al instante (esto no toca el audio). */
+          try { fetchListeners(); } catch (e) {}
+          return fetchFreshHtml()
+            .then(function(htmlText){
+              var fresh = parseLaHoraFromHtml(htmlText);
+              if (fresh){
+                var changed = JSON.stringify(fresh) !== JSON.stringify(LA_HORA_TITULARES);
+                if (changed){
+                  LA_HORA_TITULARES = fresh;
+                  renderLaHora();
+                }
+              }
+              try {
+                var doc = new DOMParser().parseFromString(htmlText, "text/html");
+                var freshAgenda = doc.querySelector("#view-noticias .agenda-list");
+                var curAgenda = document.querySelector("#view-noticias .agenda-list");
+                if (freshAgenda && curAgenda && freshAgenda.innerHTML.trim() !== curAgenda.innerHTML.trim()){
+                  curAgenda.innerHTML = freshAgenda.innerHTML;
+                }
+              } catch (e) { /* agenda sin cambios legibles: se deja la actual */ }
+              return true;
+            });
+        }
+        function runRefresh(){
+          if (ptrRefreshing) return;
+          ptrRefreshing = true;
+          setPtrState("ptr-refreshing", "Actualizando…");
+          setIndicator(MAX_PULL, true);
+          refreshContentOnly()
+            .then(function(){
+              setPtrState("ptr-done", "Actualizado");
+              toast("Contenido actualizado. La radio sigue sonando.");
+            })
+            .catch(function(){
+              setPtrState("ptr-done", "Sin conexión");
+              toast("No se pudo actualizar. Revisa tu conexión.");
+            })
+            .then(function(){
+              setTimeout(function(){
+                ptrRefreshing = false;
+                pullDist = 0;
+                hideIndicator();
+              }, 650);
+            });
+        }
+
+        document.addEventListener("touchstart", function(e){
+          if (ptrRefreshing || !e.touches || e.touches.length !== 1) { tracking = false; return; }
+          if (window.scrollY > 0 || document.documentElement.scrollTop > 0) { tracking = false; return; }
+          var t = e.target;
+          if (t && typeof t.closest === "function" && t.closest("input, textarea, select, iframe, .topbar, .dock")) { tracking = false; return; }
+          startY = e.touches[0].clientY;
+          startX = e.touches[0].clientX;
+          pullDist = 0;
+          tracking = true;
+        }, { passive: true });
+
+        document.addEventListener("touchmove", function(e){
+          if (!tracking || ptrRefreshing || startY === null || !e.touches || !e.touches.length) return;
+          if (window.scrollY > 0) { tracking = false; pullDist = 0; hideIndicator(); return; }
+          var dy = e.touches[0].clientY - startY;
+          var dx = e.touches[0].clientX - startX;
+          if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { if (pullDist > 0){ pullDist = 0; hideIndicator(); } return; }
+          /* Con el gesto ya en curso y la página arriba, se bloquea el
+             refresh nativo del navegador para que no recargue la página
+             ni reinicie el reproductor. */
+          if (e.cancelable) e.preventDefault();
+          pullDist = dy * 0.55; /* resistencia */
+          setIndicator(pullDist, false);
+          if (pullDist >= THRESHOLD) setPtrState("ptr-ready", "Suelta para actualizar");
+          else setPtrState("", "Desliza para actualizar");
+        }, { passive: false });
+
+        function endGesture(){
+          if (!tracking) return;
+          tracking = false;
+          if (ptrRefreshing) return;
+          if (pullDist >= THRESHOLD) runRefresh();
+          else { pullDist = 0; hideIndicator(); }
+          startY = null; startX = null;
+        }
+        document.addEventListener("touchend", endGesture, { passive: true });
+        document.addEventListener("touchcancel", function(){
+          tracking = false; startY = null; startX = null;
+          if (!ptrRefreshing){ pullDist = 0; hideIndicator(); }
+        }, { passive: true });
+      })();
     })();
     </script>
   </body>

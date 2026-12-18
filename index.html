@@ -86,7 +86,8 @@
       }
 
       /* ---------- Layout ---------- */
-      .wrap{ position:relative; z-index:4; max-width:1060px; margin:0 auto; padding:80px 18px 30px; }
+      .wrap{ position:relative; z-index:4; max-width:1060px; margin:0 auto; padding:80px clamp(16px, 3.5vw, 24px) 30px; }
+      img{ max-width:100%; }
       .view{ display:none; }
       .view.active{ display:block; animation:viewIn .45s ease both; }
       @keyframes viewIn{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
@@ -115,7 +116,7 @@
       @keyframes pulse{ 0%,100%{ transform:scale(1); opacity:1;} 50%{ transform:scale(1.35); opacity:.65;} }
       .live-word{ font-size:.72rem; letter-spacing:.3em; text-transform:uppercase; color:var(--accent-dark); font-weight:700; }
       .station-name{
-        font-family:var(--sans); font-weight:700; letter-spacing:-.015em; font-size:clamp(1.9rem, 6.4vw, 2.7rem);
+        font-family:var(--sans); font-weight:700; letter-spacing:-.015em; font-size:clamp(1.62rem, 7.2vw, 2.7rem);
         margin:8px 0 2px; line-height:1.12; color:var(--ink);
       }
       .station-tag{ color:var(--ink-2); margin:0 0 4px; font-size:1rem; }
@@ -290,17 +291,17 @@
         margin-top:10px;
       }
       .station-head .logo-pill{ max-width:100%; }
-      .station-head .logo-pill img{ height:88px; max-width:min(420px, 100%); }
+      .station-head .logo-pill img{ height:88px; max-width:min(420px, 100%); object-fit:contain; }
       .station-head .sh-text{ text-align:center; }
       .station .logo-pill{ width:100%; margin-bottom:6px; padding:6px 6px; border-radius:12px; box-shadow:0 3px 10px rgba(17,17,20,.06); }
-      .station .logo-pill img{ height:26px; max-width:100%; }
+      .station .logo-pill img{ height:26px; max-width:100%; object-fit:contain; }
       .mini .logo-pill{ padding:4px 8px; border-radius:9px; box-shadow:0 2px 8px rgba(17,17,20,.08); }
-      .mini .logo-pill img{ height:26px; max-width:104px; }
+      .mini .logo-pill img{ height:26px; max-width:104px; object-fit:contain; }
       /* Logo con fondo transparente (Continental): sin pastilla, directo sobre el fondo claro */
       .logo-pill.logo-bare{ background:transparent; border-color:transparent; box-shadow:none; padding:2px 0; }
 
       /* ---------- Sections & cards ---------- */
-      section.block{ margin-top:56px; }
+      section.block{ margin-top:clamp(36px, 7vw, 56px); }
       .cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
       .card{
         background:var(--card); border:1px solid var(--line); border-radius:20px;
@@ -313,7 +314,7 @@
         border:1px solid var(--line-soft); color:var(--accent);
       }
       .card .ic svg{ width:26px; height:26px; }
-      .card h3{ font-family:var(--sans); font-weight:700; letter-spacing:-.01em; font-size:1.28rem; margin:2px 0 0; color:var(--ink); }
+      .card h3{ font-family:var(--sans); font-weight:700; letter-spacing:-.01em; font-size:clamp(1.16rem, 2.6vw, 1.28rem); margin:2px 0 0; color:var(--ink); }
       .card p{ color:var(--ink-2); margin:0; line-height:1.55; font-size:.95rem; flex:1; }
       .btn{
         border-radius:999px; padding:0 22px; min-height:3rem; font-size:.95rem; font-weight:600;
@@ -498,7 +499,7 @@
       .rate-list li:last-child{ border-bottom:none; }
       .rate-list .r-name{ color:var(--ink-2); font-size:.95rem; }
       .rate-list .r-price{ font-weight:800; color:var(--accent-dark); font-size:1.08rem; white-space:nowrap; }
-      .rate-big{ font-family:var(--sans); font-weight:800; font-size:2rem; line-height:1; color:var(--accent); }
+      .rate-big{ font-family:var(--sans); font-weight:800; font-size:clamp(1.7rem, 5vw, 2rem); line-height:1; color:var(--accent); }
       .rate-big small{ font-size:.95rem; font-weight:600; color:var(--ink-2); }
       .wide-card{
         background:var(--card); border:1px solid var(--line); border-radius:20px;
@@ -590,7 +591,7 @@
         input[type="range"]{ width:104px; }
         .station-head{ gap:8px; margin-top:6px; }
         .station-head .logo-pill img{ height:68px; }
-        .station-name{ margin-top:0; font-size:1.62rem; }
+        .station-name{ margin-top:0; }
         .station-tag{ font-size:.92rem; }
         .player-card{ padding:16px 14px 18px; }
         .play{ width:56px; height:56px; }
@@ -603,6 +604,41 @@
       @media (max-width:400px){
         .brand-city{ display:none; }
         .install{ padding:0 13px; font-size:.8rem; }
+        .top-actions{ gap:8px; }
+        .stations{ gap:6px; }
+        .station{ padding:8px 6px; }
+      }
+
+      /* ---------- Tableta (721–1024 px): dos columnas donde encaja ---------- */
+      @media (min-width:721px) and (max-width:1024px){
+        .cards, .sponsors, .wa-options{ grid-template-columns:repeat(2, 1fr); }
+        .cards > .card:last-child:nth-child(3),
+        .sponsors > .card:last-child:nth-child(3),
+        .wa-options > .card:last-child:nth-child(3){ grid-column:1 / -1; }
+        .player-card{ max-width:600px; }
+        .profile-card, .wa-note-card{ max-width:600px; }
+        .fb-card{ max-width:600px; }
+      }
+
+      /* ---------- Noticias en dos columnas desde tableta ---------- */
+      @media (min-width:768px){
+        .lahora-list{ display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:stretch; }
+        .lahora-card{ height:100%; }
+      }
+
+      /* ---------- Teléfono horizontal (poca altura): barras compactas ---------- */
+      @media (orientation:landscape) and (max-height:500px){
+        :root{ --nav-h:52px; --mini-h:52px; --mini-sponsor-h:26px; }
+        .topbar{ padding-top:6px; padding-bottom:6px; }
+        .brand-logo{ height:34px; }
+        .wrap{ padding-top:60px; }
+        .station-head .logo-pill img{ height:54px; }
+        .station-head{ margin-top:4px; gap:6px; }
+        .player-card{ padding-top:14px; padding-bottom:16px; }
+        .controls{ margin-top:10px; }
+        .play{ width:54px; height:54px; }
+        .tab svg{ width:19px; height:19px; }
+        .mini-play{ width:44px; height:44px; }
       }
       @media (prefers-reduced-motion: reduce){
         .live-dot, .mini .m-dot{ animation:none; }

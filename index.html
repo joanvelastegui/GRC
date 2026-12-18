@@ -864,9 +864,9 @@
       <main class="view" id="view-noticias" data-view="noticias" hidden>
         <p class="label">Noticias</p>
         <h2 class="sec">Noticias</h2>
-        <p class="sec-sub"><a class="news-source-link" href="https://www.lahora.com.ec/tungurahua" target="_blank" rel="noopener">Titulares de Diario La Hora Tungurahua</a></p>
+        <p class="sec-sub"><a class="news-source-link" href="https://www.lahora.com.ec/tungurahua" target="_blank" rel="noopener">Titulares de Diario La Hora Tungurahua</a> — las 15 noticias más recientes</p>
 
-        <!-- Titulares de La Hora: se renderizan desde el arreglo LA_HORA_TITULARES en el script al final de la página. Para actualizar, editar solo ese arreglo. -->
+        <!-- Titulares de La Hora: se renderizan desde el arreglo LA_HORA_TITULARES en el script al final de la página (máximo 15, las más recientes). Para actualizar, editar solo ese arreglo. -->
         <div class="lahora-list" id="lahoraList" aria-label="Titulares de Diario La Hora Tungurahua"></div>
 
         <div class="agenda-card">
@@ -1945,7 +1945,9 @@
 
       /* ---------- Noticias: titulares de Diario La Hora Tungurahua ---------- */
       /* Fuente: https://www.lahora.com.ec/tungurahua — verificados el viernes 18 de diciembre de 2026.
-         Para actualizar la pestaña, editar solo este arreglo (titular, fecha y url), en el orden deseado. */
+         Se muestran las 15 noticias más recientes. Para actualizar la pestaña, editar solo
+         este arreglo (titular, fecha y url), de la más reciente a la más antigua. */
+      var LA_HORA_LIMITE = 15;
       var LA_HORA_TITULARES = [
         { titular: "El hato ganadero de Tungurahua retrocede hasta un 25%", fecha: "18 diciembre 2026", url: "https://www.lahora.com.ec/tungurahua/el-hato-ganadero-de-tungurahua-retrocede-hasta-un-25-20261218-0008.html" },
         { titular: "Academia Independiente del Valle Ambato busca nuevas promesas del fútbol tungurahuense", fecha: "18 diciembre 2026", url: "https://www.lahora.com.ec/tungurahua/academia-independiente-del-valle-ambato-busca-nuevas-promesas-del-futbol-tungurahuense-20261218-0013.html" },
@@ -1962,7 +1964,7 @@
         var listEl = $("#lahoraList");
         if (!listEl) return;
         listEl.innerHTML = "";
-        LA_HORA_TITULARES.forEach(function(item){
+        LA_HORA_TITULARES.slice(0, LA_HORA_LIMITE).forEach(function(item){
           var a = document.createElement("a");
           a.className = "lahora-card";
           a.href = item.url;
@@ -2040,7 +2042,7 @@
           while ((mm = itemRe.exec(m[1])) !== null){
             items.push({ titular: decodeJsString(mm[1]), fecha: decodeJsString(mm[2]), url: decodeJsString(mm[3]) });
           }
-          return items.length ? items : null;
+          return items.length ? items.slice(0, LA_HORA_LIMITE) : null;
         }
         function fetchFreshHtml(){
           var stamp = Date.now();

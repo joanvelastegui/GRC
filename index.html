@@ -935,8 +935,8 @@
           <div class="fb-open-row">
             <a class="btn btn-fb" href="https://www.facebook.com/gruporadialcontinental/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>Abrir en Facebook</a>
           </div>
-          <div class="fb-frame-wrap">
-            <iframe class="fb-frame" title="Página de Facebook de Grupo Radial Continental" src="https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fgruporadialcontinental%2F&amp;tabs=timeline&amp;width=500&amp;height=600&amp;small_header=false&amp;adapt_container_width=true&amp;hide_cover=false&amp;show_facepile=true" width="500" height="600" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" loading="lazy"></iframe>
+          <div class="fb-frame-wrap" id="fbFrameWrap">
+            <iframe class="fb-frame" id="fbFrame" title="Página de Facebook de Grupo Radial Continental" src="https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fgruporadialcontinental%2F&amp;tabs=timeline&amp;width=500&amp;height=600&amp;small_header=false&amp;adapt_container_width=true&amp;hide_cover=false&amp;show_facepile=true" width="500" height="600" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" loading="lazy"></iframe>
           </div>
           <div class="fb-fallback">
             <a class="btn btn-fb" href="https://www.facebook.com/gruporadialcontinental/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>Grupo Radial Continental</a>
@@ -980,8 +980,8 @@
       <!-- ============ TARIFAS ============ -->
       <main class="view" id="view-tarifas" data-view="tarifas" hidden>
         <p class="label">Tarifas</p>
-        <h2 class="sec">Anúnciate en nuestras emisoras</h2>
-        <p class="sec-sub">Tarifas de cuñas, breaks y programas en las tres emisoras del Grupo Radial Continental.</p>
+        <h2 class="sec">Reserva tu espacio en nuestras emisoras</h2>
+        <p class="sec-sub">Cuñas, breaks y programas en Rumba Stereo 88.9 FM, desde 1991; Radio Romance 88.5 FM; y Radio Continental 1320 AM, en el aire desde 1948</p>
         <div class="cards">
           <article class="card">
             <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></div>
@@ -2276,6 +2276,57 @@
         document.addEventListener("touchend", endSwipe, { passive: true });
         document.addEventListener("touchcancel", function(){ sTracking = false; sLock = null; sX = null; sY = null; }, { passive: true });
       })();
+    })();
+    </script>
+    <script>
+    (function(){
+      "use strict";
+      var wrap = document.getElementById("fbFrameWrap") || document.querySelector(".fb-frame-wrap");
+      var frame = document.getElementById("fbFrame") || document.querySelector(".fb-frame");
+      if (!wrap || !frame) return;
+      var lastWidth = 0;
+      var timer = null;
+      function fitFacebookFrame(){
+        var raw = wrap.clientWidth || 0;
+        if (!raw && wrap.getBoundingClientRect) raw = wrap.getBoundingClientRect().width || 0;
+        if (!raw) {
+          /* La pestaña Redes está oculta al cargar: se estima el ancho
+             disponible desde la ventana y se corrige con la medida real
+             en cuanto el recuadro se hace visible. */
+          raw = Math.min(500, (window.innerWidth || 500) - 60);
+        }
+        var w = Math.floor(raw);
+        if (w < 180) w = 180;
+        if (w > 500) w = 500;
+        frame.style.width = w + "px";
+        if (w === lastWidth) return;
+        lastWidth = w;
+        frame.setAttribute("width", String(w));
+        var src = frame.getAttribute("src") || "";
+        var next = src;
+        if (/[?&]width=\d+/.test(src)) next = src.replace(/([?&])width=\d+/, "$1width=" + w);
+        else if (src) next = src + (src.indexOf("?") === -1 ? "?" : "&") + "width=" + w;
+        if (next && next !== src) frame.setAttribute("src", next);
+      }
+      function scheduleFit(){
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(fitFacebookFrame, 120);
+      }
+      fitFacebookFrame();
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitFacebookFrame);
+      window.addEventListener("load", fitFacebookFrame);
+      window.addEventListener("resize", scheduleFit);
+      window.addEventListener("orientationchange", scheduleFit);
+      if (window.ResizeObserver) {
+        try { new ResizeObserver(scheduleFit).observe(wrap); } catch (e) {}
+      }
+      var redesTabs = document.querySelectorAll('[data-view-btn="redes"]');
+      for (var i = 0; i < redesTabs.length; i++) {
+        redesTabs[i].addEventListener("click", function(){
+          if (window.requestAnimationFrame) requestAnimationFrame(function(){ setTimeout(fitFacebookFrame, 30); });
+          else setTimeout(fitFacebookFrame, 30);
+        });
+      }
     })();
     </script>
   </body>

@@ -620,6 +620,72 @@
       }
       .toast.show{ opacity:1; transform:translate(-50%, 0); }
 
+      /* ---------- Instalar app: pasos según el teléfono ---------- */
+      .install[hidden]{ display:none !important; }
+      .install-overlay{
+        position:fixed; inset:0; z-index:80; background:rgba(17,17,20,.52);
+        opacity:0; pointer-events:none; transition:opacity .25s ease;
+      }
+      .install-overlay.show{ opacity:1; pointer-events:auto; }
+      .install-overlay[hidden]{ display:none; }
+      .install-sheet{
+        position:fixed; left:50%; bottom:0; z-index:81;
+        width:min(100%, 540px); max-height:calc(100dvh - 24px); overflow-y:auto;
+        transform:translate(-50%, 106%);
+        background:var(--card); border:1px solid var(--line); border-bottom:none;
+        border-radius:22px 22px 0 0;
+        box-shadow:0 -14px 44px rgba(17,17,20,.22);
+        padding:20px 22px calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+        transition:transform .28s ease;
+      }
+      .install-sheet.show{ transform:translate(-50%, 0); }
+      .install-sheet[hidden]{ display:none; }
+      .install-sheet-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:4px; }
+      .install-sheet-head h2{
+        font-family:var(--sans); font-weight:700; letter-spacing:-.015em;
+        font-size:1.35rem; margin:0; line-height:1.2; color:var(--ink);
+      }
+      .install-close{
+        width:44px; height:44px; flex:0 0 auto; border-radius:50%;
+        border:1px solid var(--line); background:#ffffff; color:var(--ink-2);
+        display:inline-flex; align-items:center; justify-content:center;
+      }
+      .install-close svg{ width:18px; height:18px; }
+      .install-lead{ color:var(--ink-2); font-size:.95rem; line-height:1.55; margin:6px 0 0; }
+      .install-steps{ list-style:none; margin:16px 0 0; padding:0; counter-reset:istep; display:flex; flex-direction:column; gap:14px; }
+      .install-steps li{
+        counter-increment:istep; position:relative;
+        padding-left:46px; min-height:34px;
+        color:var(--ink); font-size:.97rem; line-height:1.5;
+      }
+      .install-steps li::before{
+        content:counter(istep); position:absolute; left:0; top:0;
+        width:34px; height:34px; border-radius:50%;
+        background:var(--accent); color:#ffffff;
+        display:flex; align-items:center; justify-content:center;
+        font-weight:800; font-size:.95rem;
+      }
+      .install-steps li b{ font-weight:700; }
+      .install-steps .step-ic{
+        display:inline-flex; align-items:center; justify-content:center;
+        width:26px; height:26px; border-radius:8px; vertical-align:-7px;
+        background:var(--bg-soft); border:1px solid var(--line); color:var(--accent-dark);
+        margin:0 2px;
+      }
+      .install-steps .step-ic svg{ width:15px; height:15px; }
+      .install-note{ color:var(--ink-2); font-size:.9rem; line-height:1.55; margin:16px 0 0; }
+      .install-done{ width:100%; margin-top:20px; }
+      @media (min-width:721px){
+        .install-sheet{
+          bottom:auto; top:50%; border-bottom:1px solid var(--line);
+          border-radius:22px; transform:translate(-50%, calc(-50% + 18px)); opacity:0;
+        }
+        .install-sheet.show{ transform:translate(-50%, -50%); opacity:1; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        .install-overlay, .install-sheet{ transition:none; }
+      }
+
       @media (max-width:720px){
         .cards, .sponsors{ grid-template-columns:1fr; }
         .stations{ grid-template-columns:1fr 1fr 1fr; gap:8px; }
@@ -1045,6 +1111,54 @@
           Tarifas
         </button>
       </nav>
+    </div>
+
+    <!-- Instalar app: una sola hoja, el contenido cambia según el teléfono (iOS / Android / computadora) -->
+    <div class="install-overlay" id="installOverlay" hidden></div>
+    <div class="install-sheet" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+      <div class="install-sheet-head">
+        <h2 id="installTitle">Instalar la app</h2>
+        <button class="install-close" id="installClose" type="button" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="install-variant" id="installIos" hidden>
+        <p class="install-lead">En iPhone y iPad la instalación se hace desde Safari. No necesitas la App Store.</p>
+        <ol class="install-steps">
+          <li>Toca el botón <b>Compartir</b> <span class="step-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 7 4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg></span> en la barra de Safari: abajo en iPhone, arriba en iPad.</li>
+          <li>Desplázate en el menú que se abre y toca <b>«Añadir a pantalla de inicio»</b>.</li>
+          <li>Toca <b>«Añadir»</b>, arriba a la derecha.</li>
+        </ol>
+        <p class="install-note">El icono de Grupo Radial Continental quedará en tu pantalla de inicio y la radio se abrirá como una app.</p>
+      </div>
+
+      <div class="install-variant" id="installIosOther" hidden>
+        <p class="install-lead">En iPhone y iPad, la instalación solo se puede hacer desde <b>Safari</b>. Ahora estás en otro navegador.</p>
+        <ol class="install-steps">
+          <li>Abre esta misma página en <b>Safari</b>.</li>
+          <li>En Safari, toca el botón <b>Compartir</b> <span class="step-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 7 4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg></span> en la barra del navegador.</li>
+          <li>Toca <b>«Añadir a pantalla de inicio»</b> y luego <b>«Añadir»</b>.</li>
+        </ol>
+        <p class="install-note">El icono de Grupo Radial Continental quedará en tu pantalla de inicio y la radio se abrirá como una app.</p>
+      </div>
+
+      <div class="install-variant" id="installAndroid" hidden>
+        <p class="install-lead">Sigue estos pasos en tu teléfono Android:</p>
+        <ol class="install-steps">
+          <li>Toca el menú <b>⋮</b> <span class="step-ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></span> en la esquina superior derecha de Chrome.</li>
+          <li>Toca <b>«Instalar app»</b>. Si no aparece esa opción, toca <b>«Añadir a pantalla de inicio»</b>.</li>
+          <li>Confirma tocando <b>«Instalar»</b>.</li>
+        </ol>
+        <p class="install-note">El icono de Grupo Radial Continental quedará en tu pantalla de inicio y la radio se abrirá como una app.</p>
+      </div>
+
+      <div class="install-variant" id="installDesktop" hidden>
+        <p class="install-lead">En tu computadora, abre el menú de Chrome o Edge y elige la opción de instalar esta página como app, o toca el icono de instalación en la barra de direcciones.</p>
+        <p class="install-note">Si abres esta página desde tu teléfono, aquí verás los pasos exactos para Android o para iPhone.</p>
+      </div>
+
+      <button class="btn btn-gold install-done" id="installDone" type="button">Entendido</button>
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1822,8 +1936,130 @@
         toast(on ? "Notificaciones activadas: te avisamos de noticias y programas especiales."
                  : "Notificaciones desactivadas.");
       });
-      $("#installBtn").addEventListener("click", function(){
-        toast("Para instalar: abre el menú de tu navegador y elige «Añadir a pantalla de inicio».");
+      /* ---------- Instalar app: detección de plataforma ----------
+         - Ya instalada (se abre desde el icono / modo standalone):
+           el botón se oculta.
+         - Android o computadora con Chrome/Edge y oferta de
+           instalación disponible (beforeinstallprompt): se abre el
+           diálogo real del sistema que ofrece ese evento.
+         - iPhone/iPad: iOS no tiene diálogo de instalación; se
+           muestran los pasos de Safari (o el aviso de abrir en
+           Safari si el visitante está en otro navegador de iOS).
+         - Android sin oferta disponible en ese momento: pasos de
+           Chrome (menú ⋮ → «Instalar app»).
+         - Computadora sin oferta: mensaje breve y genérico. */
+      var installBtn = $("#installBtn");
+      var installSheet = $("#installSheet"), installOverlay = $("#installOverlay");
+      var deferredInstallPrompt = null;
+
+      function isStandalone(){
+        return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+          || window.navigator.standalone === true;
+      }
+      function hideInstallBtn(){ if (installBtn) installBtn.hidden = true; }
+      if (isStandalone()) hideInstallBtn();
+      if (window.matchMedia){
+        var standaloneMq = window.matchMedia("(display-mode: standalone)");
+        var onStandaloneChange = function(e){ if (e.matches) hideInstallBtn(); };
+        if (standaloneMq.addEventListener) standaloneMq.addEventListener("change", onStandaloneChange);
+        else if (standaloneMq.addListener) standaloneMq.addListener(onStandaloneChange);
+      }
+
+      window.addEventListener("beforeinstallprompt", function(e){
+        /* Chrome/Edge (Android y escritorio) ofrecen instalar: se
+           guarda el evento para disparar el diálogo real al tocar
+           el botón, en vez de mostrar pasos genéricos. */
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn && !isStandalone()) installBtn.hidden = false;
+      });
+      window.addEventListener("appinstalled", function(){
+        deferredInstallPrompt = null;
+        hideInstallBtn();
+        closeInstallSheet();
+        toast("App instalada. Búscala en tu pantalla de inicio.");
+      });
+
+      var ua = window.navigator.userAgent || "";
+      var isIOS = /iPad|iPhone|iPod/.test(ua)
+        || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/i.test(ua);
+      var isIosSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+
+      var installVariants = {
+        ios: $("#installIos"),
+        iosOther: $("#installIosOther"),
+        android: $("#installAndroid"),
+        desktop: $("#installDesktop")
+      };
+      var installLastFocus = null;
+      function openInstallSheet(variant){
+        if (!installSheet || !installOverlay) { toast("Abre el menú de tu navegador y elige «Añadir a pantalla de inicio»."); return; }
+        Object.keys(installVariants).forEach(function(k){
+          if (installVariants[k]) installVariants[k].hidden = k !== variant;
+        });
+        installLastFocus = document.activeElement;
+        installOverlay.hidden = false;
+        installSheet.hidden = false;
+        /* Doble rAF: primero se quita hidden (display) y después se
+           añade .show para que la transición de entrada se vea. */
+        requestAnimationFrame(function(){
+          requestAnimationFrame(function(){
+            installOverlay.classList.add("show");
+            installSheet.classList.add("show");
+            var closeBtn = $("#installClose");
+            if (closeBtn) closeBtn.focus();
+          });
+        });
+      }
+      function closeInstallSheet(){
+        if (!installSheet || !installOverlay) return;
+        installOverlay.classList.remove("show");
+        installSheet.classList.remove("show");
+        setTimeout(function(){
+          installOverlay.hidden = true;
+          installSheet.hidden = true;
+        }, 300);
+        if (installLastFocus && typeof installLastFocus.focus === "function") installLastFocus.focus();
+      }
+      if (installOverlay) installOverlay.addEventListener("click", closeInstallSheet);
+      var installCloseBtn = $("#installClose"), installDoneBtn = $("#installDone");
+      if (installCloseBtn) installCloseBtn.addEventListener("click", closeInstallSheet);
+      if (installDoneBtn) installDoneBtn.addEventListener("click", closeInstallSheet);
+      document.addEventListener("keydown", function(e){
+        if (e.key === "Escape" && installSheet && !installSheet.hidden) closeInstallSheet();
+      });
+
+      if (installBtn) installBtn.addEventListener("click", function(){
+        if (isStandalone()){ hideInstallBtn(); return; }
+        if (deferredInstallPrompt){
+          var promptEvent = deferredInstallPrompt;
+          deferredInstallPrompt = null;
+          /* Diálogo real del sistema: se invoca el método de
+             instalación del evento beforeinstallprompt guardado
+             (la API nativa de instalación de Chrome/Edge, no un
+             diálogo del navegador). Se toma como referencia y se
+             llama con el evento como contexto, como exige la API. */
+          var showNativeInstallDialog = promptEvent.prompt;
+          showNativeInstallDialog.call(promptEvent);
+          if (promptEvent.userChoice && typeof promptEvent.userChoice.then === "function"){
+            promptEvent.userChoice.then(function(choice){
+              if (choice && choice.outcome === "accepted"){
+                hideInstallBtn();
+                toast("Instalando la app…");
+              } else if (isAndroid){
+                /* Rechazó el diálogo: quedan los pasos manuales. */
+                openInstallSheet("android");
+              } else if (isIOS){
+                openInstallSheet(isIosSafari ? "ios" : "iosOther");
+              }
+            }).catch(function(){});
+          }
+          return;
+        }
+        if (isIOS) openInstallSheet(isIosSafari ? "ios" : "iosOther");
+        else if (isAndroid) openInstallSheet("android");
+        else openInstallSheet("desktop");
       });
 
       /* ---------- Auspiciantes (vista En vivo) ---------- */
